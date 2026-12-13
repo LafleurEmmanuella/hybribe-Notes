@@ -1,0 +1,134 @@
+// ============================================================
+// PAGE LISTE  (le gros morceau de la mi-session : 65 %)
+// ============================================================
+// Ce que fait cette page :
+//   ✔ Affiche une LISTE venant de l'API, AVEC le jeton   (FutureBuilder + ListView)
+//   ✔ Bouton SUPPRIMER sur chaque ligne, puis rafraîchit
+//   ✔ Bouton + pour AJOUTER, puis rafraîchit au retour
+//   ✔ Clic sur une ligne -> page DÉTAILS
+//
+// À l'examen : Ctrl+H "Item" -> "Contact", puis change les 🔁.
+// ============================================================
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../models/item.dart';
+import '../services/api.dart';
+import '../services/auth_provider.dart';
+import 'ajout_page.dart';
+import 'details_page.dart';
+
+// 💡 CE QUE ÇA FAIT : La page qui affiche la liste des éléments de l'utilisateur.
+//    POURQUOI : C'est la page principale demandée à la mi-session (liste des contacts).
+class ListePage extends StatefulWidget {
+  const ListePage({super.key});
+
+  @override
+  State<ListePage> createState() => _ListePageState();
+}
+
+class _ListePageState extends State<ListePage> {
+  final Api _api = Api();
+  late Future<List<Item>> _future;
+
+  // 💡 CE QUE ÇA FAIT : À l'ouverture, lance la requête UNE fois.
+  //    POURQUOI : Si on la lançait dans build(), elle repartirait à chaque redessin.
+  @override
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  // 💡 CE QUE ÇA FAIT : (Re)lance la requête qui va chercher la liste.
+  //    POURQUOI : Appelée à l'ouverture, après une suppression et après un ajout.
+  void _charger() {
+    // Jeton : depuis la boîte partagée.
+    // 🔁 Si le prof donne une variable globale, utilise-la : ex. Session.token
+    final token = context.read<AuthProvider>().token ?? '';
+    _future = _api.getItemsAvecJeton(token);
+  }
+
+  // 💡 CE QUE ÇA FAIT : Supprime un élément sur l'API, puis recharge la liste.
+  //    POURQUOI : C'est ce que fait le bouton poubelle.
+  Future<void> _supprimer(int id) async {
+    final token = context.read<AuthProvider>().token ?? '';
+    try {
+      await _api.supprimerItem(id, token);
+      setState(_charger); // relance la requête -> la liste se met à jour
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Erreur : $e')));
+    }
+  }
+
+  // 💡 CE QUE ÇA FAIT : Ouvre la page Ajouter, ATTEND qu'on revienne, puis recharge la liste.
+  //    POURQUOI : Pour voir tout de suite le nouvel élément.
+  Future<void> _ouvrirAjout() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const AjoutPage()),
+    );
+    if (mounted) setState(_charger);
+  }
+
+  // 💡 CE QUE ÇA FAIT : Dessine la page : chargement, erreur, ou la liste.
+  //    POURQUOI : Les 3 cas classiques d'un FutureBuilder.
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Ma liste')), // 🔁 CHANGER
+      floatingActionButton: FloatingActionButton(
+        onPressed: _ouvrirAjout,
+        child: const Icon(Icons.add),
+      ),
+      body: FutureBuilder<List<Item>>(
+        future: _future,
+        builder: (context, snapshot) {
+          // 1. En attente
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          // 2. Erreur
+          if (snapshot.hasError) {
+            return Center(child: Text('Erreur : ${snapshot.error}'));
+          }
+          // 3. Données
+          final items = snapshot.data!;
+          if (items.isEmpty) {
+            return const Center(child: Text('Aucun élément.'));
+          }
+
+          return ListView.builder(
+            itemCount: items.length,
+            itemBuilder: (context, index) {
+              final item = items[index];
+              return Card(
+                child: ListTile(
+                  // 🔁 CHANGER : ce qu'on affiche sur chaque ligne
+                  title: Text(item.titre),
+                  subtitle: Text(item.description),
+                  // Enlève "leading" s'il n'y a pas d'image
+                  leading: item.imgUrl.isEmpty
+                      ? null
+                      : Image.network(item.imgUrl, width: 50, fit: BoxFit.cover),
+                  // Bouton supprimer
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete),
+                    onPressed: () => _supprimer(item.id),
+                  ),
+                  // Clic -> détails (enlève si non demandé)
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => DetailsPage(id: item.id)),
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
