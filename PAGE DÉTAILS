@@ -1,0 +1,126 @@
+// ============================================================
+// PAGE DÉTAILS (+ bouton FAVORI)
+// ============================================================
+// Ce que fait cette page :
+//   ✔ Reçoit un id, va chercher UN élément    (FutureBuilder)
+//   ✔ Affiche image + titre + description
+//   ✔ Bouton Ajouter/Retirer des favoris, SEULEMENT si connecté
+//
+// Pas de favoris à l'examen ? Supprime tout ce qui est marqué ⭐.
+// ============================================================
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../models/item.dart';
+import '../services/api.dart';
+import '../services/auth_provider.dart';
+
+// 💡 CE QUE ÇA FAIT : La page de détails d'un élément.
+//    POURQUOI : Elle s'ouvre quand on clique sur un élément d'une liste.
+class DetailsPage extends StatefulWidget {
+  final int id; // reçu de la page précédente : DetailsPage(id: item.id)
+
+  const DetailsPage({super.key, required this.id});
+
+  @override
+  State<DetailsPage> createState() => _DetailsPageState();
+}
+
+class _DetailsPageState extends State<DetailsPage> {
+  final Api _api = Api();
+  late Future<Item> _future;
+  bool? _estFavori; // ⭐ null = on ne sait pas encore (ou visiteur)
+
+  // 💡 CE QUE ÇA FAIT : À l'ouverture : charge l'élément (et vérifie s'il est en favori).
+  //    POURQUOI : Tout ce qui doit se faire UNE fois au chargement.
+  @override
+  void initState() {
+    super.initState();
+    _future = _api.getItem(widget.id);
+    _chargerFavori(); // ⭐
+  }
+
+  // ⭐ 💡 CE QUE ÇA FAIT : Demande à l'API si l'élément est en favori (si connecté).
+  //    POURQUOI : Pour afficher le bon bouton.
+  Future<void> _chargerFavori() async {
+    final token = context.read<AuthProvider>().token;
+    if (token == null) return;
+    try {
+      final fav = await _api.estFavori(widget.id, token);
+      if (mounted) setState(() => _estFavori = fav);
+    } catch (_) {}
+  }
+
+  // ⭐ 💡 CE QUE ÇA FAIT : Ajoute OU retire le favori, puis change le bouton.
+  //    POURQUOI : Clic sur le bouton favori.
+  Future<void> _basculerFavori() async {
+    final token = context.read<AuthProvider>().token!;
+    try {
+      if (_estFavori == true) {
+        await _api.retirerFavori(widget.id, token);
+      } else {
+        await _api.ajouterFavori(widget.id, token);
+      }
+      if (mounted) setState(() => _estFavori = !_estFavori!);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Erreur : $e')));
+    }
+  }
+
+  // 💡 CE QUE ÇA FAIT : Dessine la page : chargement, erreur, ou les détails.
+  //    POURQUOI : Les 3 cas d'un FutureBuilder.
+  @override
+  Widget build(BuildContext context) {
+    final connecte = context.watch<AuthProvider>().estConnecte; // ⭐
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Détails')), // 🔁 CHANGER
+      body: FutureBuilder<Item>(
+        future: _future,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(child: Text('Erreur : ${snapshot.error}'));
+          }
+          final item = snapshot.data!;
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (item.imgUrl.isNotEmpty)
+                  Center(child: Image.network(item.imgUrl, height: 250)),
+                const SizedBox(height: 12),
+                // 🔁 CHANGER : les infos à afficher
+                Text(item.titre, style: Theme.of(context).textTheme.headlineSmall),
+                const SizedBox(height: 8),
+                Text(item.description),
+                const SizedBox(height: 16),
+
+                // ⭐ Bouton favori : seulement si connecté ET si on sait l'état
+                if (connecte && _estFavori != null)
+                  _estFavori!
+                      ? OutlinedButton.icon(
+                          icon: const Icon(Icons.favorite),
+                          label: const Text('Retirer des favoris'),
+                          onPressed: _basculerFavori,
+                        )
+                      : FilledButton.icon(
+                          icon: const Icon(Icons.favorite_border),
+                          label: const Text('Ajouter aux favoris'),
+                          onPressed: _basculerFavori,
+                        ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
