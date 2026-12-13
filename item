@@ -1,0 +1,36 @@
+// ============================================================
+// MODÈLE : la "forme" d'un élément reçu de l'API
+// ============================================================
+// À l'examen :
+//   1. Renomme "Item" par le nom de la chose (Contact, Film, Livre...)
+//      -> Ctrl+H dans VS Code : remplacer "Item" par "Contact" dans TOUT le dossier
+//   2. Change les champs selon Swagger (Example Value)
+//   3. Change les noms entre ['...'] : ce sont les noms EXACTS de Swagger
+// ============================================================
+
+// 💡 CE QUE ÇA FAIT : Représente UN élément (une série, un contact, un film...).
+//    POURQUOI : L'API envoie du texte JSON ; on le transforme en objet facile à utiliser.
+class Item {
+  final int id;
+  final String titre;
+  final String imgUrl;
+  final String description;
+
+  Item({
+    required this.id,
+    required this.titre,
+    required this.imgUrl,
+    required this.description,
+  });
+
+  // 💡 CE QUE ÇA FAIT : Crée un Item à partir du JSON de l'API.
+  //    POURQUOI : Pour lire les données de l'API.
+  factory Item.fromJson(Map<String, dynamic> json) {
+    return Item(
+      id: json['tvshowId'] ?? 0, //           🔁 CHANGER  ex. json['contactId']
+      titre: json['title'] ?? '', //          🔁 CHANGER  ex. json['name']
+      imgUrl: json['imgUrl'] ?? '', //        🔁 CHANGER  (ou enlever s'il n'y a pas d'image)
+      description: json['plot'] ?? '', //    🔁 CHANGER  ex. json['email']
+    );
+  }
+}
