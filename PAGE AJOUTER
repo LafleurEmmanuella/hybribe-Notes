@@ -1,0 +1,126 @@
+// ============================================================
+// PAGE AJOUTER  (la question 2 de la mi-session : 35 %)
+// ============================================================
+// Ce que fait cette page :
+//   ✔ Formulaire avec validation          (Form + GlobalKey + validator)
+//   ✔ POST avec un body JSON + le jeton
+//   ✔ SnackBar si erreur
+//   ✔ Revient à la page précédente         (Navigator.pop)
+//
+// À l'examen : change les champs 🔁 (un TextFormField + un controller par champ).
+// ============================================================
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../services/api.dart';
+import '../services/auth_provider.dart';
+
+// 💡 CE QUE ÇA FAIT : La page avec le formulaire pour ajouter un élément.
+//    POURQUOI : Demandée à la mi-session (AddContactActivity).
+class AjoutPage extends StatefulWidget {
+  const AjoutPage({super.key});
+
+  @override
+  State<AjoutPage> createState() => _AjoutPageState();
+}
+
+class _AjoutPageState extends State<AjoutPage> {
+  final _formKey = GlobalKey<FormState>();
+  final Api _api = Api();
+
+  // 🔁 CHANGER : un controller par champ du formulaire
+  final _champ1 = TextEditingController(); // ex. nom
+  final _champ2 = TextEditingController(); // ex. téléphone
+  final _champ3 = TextEditingController(); // ex. courriel
+
+  // 💡 CE QUE ÇA FAIT : Libère les champs quand on quitte la page.
+  //    POURQUOI : Bonne pratique (mémoire).
+  @override
+  void dispose() {
+    _champ1.dispose();
+    _champ2.dispose();
+    _champ3.dispose();
+    super.dispose();
+  }
+
+  // 💡 CE QUE ÇA FAIT : Clic sur « Ajouter » : vérifie le formulaire, envoie à l'API, puis revient.
+  //    POURQUOI : C'est tout le travail de la page, dans l'ordre demandé.
+  Future<void> _envoyer() async {
+    // 1. Le formulaire doit être valide AVANT la requête
+    if (!_formKey.currentState!.validate()) return;
+
+    final token = context.read<AuthProvider>().token ?? ''; // 🔁 ou Session.token
+    try {
+      // 2. POST avec le body.  🔁 CHANGER les noms : ce sont ceux de Swagger
+      await _api.ajouterItem({
+        'name': _champ1.text.trim(),
+        'telephone': _champ2.text.trim(),
+        'email': _champ3.text.trim(),
+      }, token);
+
+      // 3. Succès : on revient à la liste (comme finish() en Android)
+      if (!mounted) return;
+      Navigator.pop(context);
+    } catch (e) {
+      // 4. Échec : message
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Échec : $e')));
+    }
+  }
+
+  // 💡 CE QUE ÇA FAIT : Dessine le formulaire.
+  //    POURQUOI : Un TextFormField par champ, chacun avec sa règle (validator).
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Ajouter')), // 🔁 CHANGER
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            children: [
+              // ----- Champ 1 : obligatoire -----
+              TextFormField(
+                controller: _champ1,
+                decoration: const InputDecoration(labelText: 'Nom'), // 🔁
+                // validator : retourne un TEXTE = erreur, null = OK
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Champ obligatoire' : null,
+              ),
+              // ----- Champ 2 : obligatoire -----
+              TextFormField(
+                controller: _champ2,
+                decoration: const InputDecoration(labelText: 'Téléphone'), // 🔁
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Champ obligatoire' : null,
+              ),
+              // ----- Champ 3 : courriel (obligatoire + @) -----
+              TextFormField(
+                controller: _champ3,
+                decoration: const InputDecoration(labelText: 'Courriel'), // 🔁
+                validator: (v) {
+                  if (v == null || v.trim().isEmpty) return 'Champ obligatoire';
+                  if (!v.contains('@')) return 'Le courriel doit contenir @';
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+              FilledButton(onPressed: _envoyer, child: const Text('Ajouter')),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------
+// AUTRES RÈGLES DE VALIDATION À COPIER au besoin :
+//   Longueur minimale :  if (v.length < 8) return 'Au moins 8 caractères';
+//   Longueur maximale :  if (v.length >= 50) return 'Moins de 50 caractères';
+//   Nombre :             if (int.tryParse(v) == null) return 'Doit être un nombre';
+//   Identique à un autre:if (v != _motDePasse.text) return 'Pas identiques';
+// ------------------------------------------------------------
