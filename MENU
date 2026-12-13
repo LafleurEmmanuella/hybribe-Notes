@@ -1,0 +1,80 @@
+// ============================================================
+// MENU (Drawer) qui change selon : connecté / visiteur
+// ============================================================
+// Change seulement les liens 🔁 selon les pages de l'examen.
+// ============================================================
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../pages/historique_page.dart';
+import '../pages/liste_page.dart';
+import '../pages/login_page.dart';
+import '../services/auth_provider.dart';
+
+// 💡 CE QUE ÇA FAIT : Le menu qui glisse à gauche.
+//    POURQUOI : Naviguer entre les pages ; il change tout seul quand on se connecte.
+class MenuDrawer extends StatelessWidget {
+  const MenuDrawer({super.key});
+
+  // 💡 CE QUE ÇA FAIT : Ferme le menu puis ouvre la page.
+  //    POURQUOI : Sinon le menu reste ouvert par-dessus.
+  void _ouvrir(BuildContext context, Widget page) {
+    final nav = Navigator.of(context);
+    nav.pop();
+    nav.push(MaterialPageRoute(builder: (_) => page));
+  }
+
+  // 💡 CE QUE ÇA FAIT : Dessine le menu selon l'état de connexion.
+  //    POURQUOI : watch -> se redessine quand on se connecte / déconnecte.
+  @override
+  Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+
+    return Drawer(
+      child: ListView(
+        children: [
+          DrawerHeader(
+            child: Text(auth.estConnecte ? 'Connecté' : 'Visiteur'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.home),
+            title: const Text('Accueil'),
+            onTap: () => Navigator.pop(context),
+          ),
+
+          // ---- Visiteur ----
+          if (!auth.estConnecte)
+            ListTile(
+              leading: const Icon(Icons.login),
+              title: const Text('Login'),
+              onTap: () => _ouvrir(context, const LoginPage()),
+            ),
+
+          // ---- Connecté ----  (if ...[ ] = plusieurs widgets d'un coup)
+          if (auth.estConnecte) ...[
+            ListTile(
+              leading: const Icon(Icons.list),
+              title: const Text('Ma liste'), // 🔁
+              onTap: () => _ouvrir(context, const ListePage()),
+            ),
+            ListTile(
+              leading: const Icon(Icons.history),
+              title: const Text('Historique'), // 🔁
+              onTap: () => _ouvrir(context, const HistoriquePage()),
+            ),
+            ListTile(
+              leading: const Icon(Icons.logout),
+              title: const Text('Logout'),
+              onTap: () {
+                final a = context.read<AuthProvider>();
+                Navigator.pop(context);
+                a.deconnecter();
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
