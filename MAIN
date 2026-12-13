@@ -1,0 +1,47 @@
+// ============================================================
+// MAIN : démarre l'app + rend la boîte du jeton accessible partout
+// ============================================================
+// Copie ce main.dart si l'examen demande un Provider / SharedPreferences.
+// Sinon, garde le main.dart fourni par le prof.
+// ============================================================
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import 'pages/grille_page.dart';
+import 'services/auth_provider.dart';
+import 'widgets/menu_drawer.dart';
+
+// 💡 CE QUE ÇA FAIT : Point de départ : relit le jeton sauvegardé, puis lance l'app.
+//    POURQUOI : Pour être déjà connecté au lancement (si on l'était).
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized(); // obligatoire avant SharedPreferences
+  final auth = AuthProvider();
+  await auth.charger();
+
+  runApp(
+    ChangeNotifierProvider.value(
+      value: auth,
+      child: const App(),
+    ),
+  );
+}
+
+// 💡 CE QUE ÇA FAIT : L'application : titre, couleurs, première page.
+//    POURQUOI : C'est la boîte qui contient toutes les pages.
+class App extends StatelessWidget {
+  const App({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Examen', // 🔁 CHANGER
+      theme: ThemeData(colorSchemeSeed: Colors.deepPurple),
+      home: Scaffold(
+        appBar: AppBar(title: const Text('Accueil')), // 🔁 CHANGER
+        drawer: const MenuDrawer(),
+        body: const GrillePage(), // 🔁 CHANGER : la première page demandée
+      ),
+    );
+  }
+}
