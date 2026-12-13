@@ -1,0 +1,81 @@
+// ============================================================
+// PAGE HISTORIQUE
+// ============================================================
+// Ce que fait cette page :
+//   ✔ Affiche une liste venant d'une route AVEC jeton  (FutureBuilder + ListView)
+//   ✔ Clic -> page Détails
+//
+// C'est la même recette que ListePage, sans supprimer ni ajouter.
+// ============================================================
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../models/historique.dart';
+import '../services/api.dart';
+import '../services/auth_provider.dart';
+
+// 💡 CE QUE ÇA FAIT : Affiche l'historique de l'utilisateur connecté.
+//    POURQUOI : Pour revoir ce qu'on a déjà regardé / fait.
+class HistoriquePage extends StatefulWidget {
+  const HistoriquePage({super.key});
+
+  @override
+  State<HistoriquePage> createState() => _HistoriquePageState();
+}
+
+class _HistoriquePageState extends State<HistoriquePage> {
+  final Api _api = Api();
+  late Future<List<Historique>> _future;
+
+  // 💡 CE QUE ÇA FAIT : À l'ouverture, lance la requête une fois (avec le jeton).
+  //    POURQUOI : Jamais dans build().
+  @override
+  void initState() {
+    super.initState();
+    final token = context.read<AuthProvider>().token ?? '';
+    _future = _api.getHistorique(token);
+  }
+
+  // 💡 CE QUE ÇA FAIT : Dessine : chargement, erreur, ou la liste.
+  //    POURQUOI : Les 3 cas d'un FutureBuilder.
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Historique')),
+      body: FutureBuilder<List<Historique>>(
+        future: _future,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(child: Text('Erreur : ${snapshot.error}'));
+          }
+          final lignes = snapshot.data!;
+          if (lignes.isEmpty) {
+            return const Center(child: Text('Historique vide.'));
+          }
+          return ListView.builder(
+            itemCount: lignes.length,
+            itemBuilder: (context, index) {
+              final h = lignes[index];
+              return Card(
+                child: ListTile(
+                  leading: h.imgUrl.isEmpty
+                      ? null
+                      : Image.network(h.imgUrl, width: 70, fit: BoxFit.cover),
+                  title: Text(h.titre),
+                  subtitle: Text(h.sousTitre),
+                  // 🔁 Clic : ouvre la page voulue, ex.
+                  // onTap: () => Navigator.push(context,
+                  //     MaterialPageRoute(builder: (_) => DetailsPage(id: h.id))),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
