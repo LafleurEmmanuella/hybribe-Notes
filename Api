@@ -1,0 +1,175 @@
+// ============================================================
+// SERVICE : TOUTES les sortes de requêtes possibles à l'examen
+// ============================================================
+// Garde seulement les fonctions dont l'examen a besoin.
+// Pour chacune : change l'ADRESSE (🔁) et le nom de la classe (Item).
+//
+//   GET     = lire        (liste, détails, favoris, historique)
+//   POST    = ajouter     (login, inscription, ajouter un élément/favori)
+//   DELETE  = supprimer   (supprimer un élément, retirer un favori)
+//   Jeton   = quand Swagger montre un CADENAS 🔒 sur la route
+// ============================================================
+
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import '../models/historique.dart';
+import '../models/item.dart';
+
+class Api {
+  // 🔁 CHANGER : l'adresse de l'API de l'examen (dans l'énoncé)
+  static const String baseUrl = 'https://tvshowdbapi.herokuapp.com';
+
+  // 💡 CE QUE ÇA FAIT : Prépare les en-têtes (format JSON + jeton si on en a un).
+  //    POURQUOI : Les routes avec cadenas 🔒 exigent le jeton.
+  Map<String, String> _headers([String? token]) => {
+        'Content-Type': 'application/json',
+        if (token != null) 'Authorization': 'Bearer $token',
+      };
+
+  // 💡 CE QUE ÇA FAIT : Vérifie que la réponse est un succès (200 à 299), sinon lance une erreur.
+  //    POURQUOI : Pour ne pas répéter ce test partout. Le message s'affichera dans un SnackBar.
+  void _verifier(http.Response r) {
+    if (r.statusCode < 200 || r.statusCode >= 300) {
+      String message = 'Erreur ${r.statusCode}';
+      try {
+        message = jsonDecode(r.body)['message'] ?? message;
+      } catch (_) {}
+      throw Exception(message);
+    }
+  }
+
+  // ----------------------------------------------------------
+  // LIRE
+  // ----------------------------------------------------------
+
+  // 💡 CE QUE ÇA FAIT : GET d'une LISTE, SANS jeton (route publique).
+  //    POURQUOI : Pour une page d'accueil qui montre tout (ex. /tvshows).
+  Future<List<Item>> getItems() async {
+    final r = await http.get(Uri.parse('$baseUrl/tvshows')); // 🔁 CHANGER la route
+    _verifier(r);
+    final List data = jsonDecode(utf8.decode(r.bodyBytes));
+    return data.map((e) => Item.fromJson(e)).toList();
+  }
+
+  // 💡 CE QUE ÇA FAIT : GET d'une LISTE, AVEC jeton (route avec cadenas 🔒).
+  //    POURQUOI : Pour les données de l'utilisateur connecté (favoris, contacts...).
+  //    MI-SESSION : c'était /contactlist
+  Future<List<Item>> getItemsAvecJeton(String token) async {
+    final r = await http.get(
+      Uri.parse('$baseUrl/favorites'), // 🔁 CHANGER  ex. '$baseUrl/contactlist'
+      headers: _headers(token),
+    );
+    _verifier(r);
+    final List data = jsonDecode(utf8.decode(r.bodyBytes));
+    return data.map((e) => Item.fromJson(e)).toList();
+  }
+
+  // 💡 CE QUE ÇA FAIT : GET d'UN SEUL élément avec son id.
+  //    POURQUOI : Pour une page de détails.
+  Future<Item> getItem(int id) async {
+    final r = await http.get(Uri.parse('$baseUrl/tvshow?tvshowId=$id')); // 🔁 CHANGER
+    _verifier(r);
+    return Item.fromJson(jsonDecode(utf8.decode(r.bodyBytes)));
+  }
+
+  // 💡 CE QUE ÇA FAIT : GET de l'historique de l'utilisateur (jeton requis).
+  //    POURQUOI : Pour une page Historique.
+  Future<List<Historique>> getHistorique(String token) async {
+    final r = await http.get(
+      Uri.parse('$baseUrl/user/history'), // 🔁 CHANGER
+      headers: _headers(token),
+    );
+    _verifier(r);
+    final List data = jsonDecode(utf8.decode(r.bodyBytes));
+    return data.map((e) => Historique.fromJson(e)).toList();
+  }
+
+  // ----------------------------------------------------------
+  // AJOUTER / SUPPRIMER
+  // ----------------------------------------------------------
+
+  // 💡 CE QUE ÇA FAIT : POST avec un BODY (les données du formulaire) + jeton.
+  //    POURQUOI : Pour ajouter un élément.  MI-SESSION : POST /contact
+  Future<void> ajouterItem(Map<String, dynamic> body, String token) async {
+    final r = await http.post(
+      Uri.parse('$baseUrl/contact'), // 🔁 CHANGER la route
+      headers: _headers(token),
+      body: jsonEncode(body), //        ex. {'name': ..., 'telephone': ..., 'email': ...}
+    );
+    _verifier(r);
+  }
+
+  // 💡 CE QUE ÇA FAIT : DELETE d'un élément avec son id + jeton.
+  //    POURQUOI : Pour un bouton "supprimer" (poubelle).  MI-SESSION : DELETE /contact?contactId=X
+  Future<void> supprimerItem(int id, String token) async {
+    final r = await http.delete(
+      Uri.parse('$baseUrl/favorite?tvshowId=$id'), // 🔁 CHANGER  ex. '$baseUrl/contact?contactId=$id'
+      headers: _headers(token),
+    );
+    _verifier(r);
+  }
+
+  // ----------------------------------------------------------
+  // FAVORIS (même adresse, 3 méthodes différentes)
+  // ----------------------------------------------------------
+
+  // 💡 CE QUE ÇA FAIT : GET : cet élément est-il en favori ? (oui/non)
+  //    POURQUOI : Pour savoir quel bouton afficher : « Ajouter » ou « Retirer ».
+  Future<bool> estFavori(int id, String token) async {
+    final r = await http.get(
+      Uri.parse('$baseUrl/favorite?tvshowId=$id'), // 🔁 CHANGER
+      headers: _headers(token),
+    );
+    _verifier(r);
+    return jsonDecode(r.body)['isFavorite'] == true; // 🔁 CHANGER le nom si différent
+  }
+
+  // 💡 CE QUE ÇA FAIT : POST : ajoute aux favoris.
+  //    POURQUOI : Clic sur « Ajouter aux favoris ».
+  Future<void> ajouterFavori(int id, String token) async {
+    final r = await http.post(
+      Uri.parse('$baseUrl/favorite?tvshowId=$id'), // 🔁 CHANGER
+      headers: _headers(token),
+    );
+    _verifier(r);
+  }
+
+  // 💡 CE QUE ÇA FAIT : DELETE : retire des favoris.
+  //    POURQUOI : Clic sur « Retirer des favoris ».
+  Future<void> retirerFavori(int id, String token) async {
+    final r = await http.delete(
+      Uri.parse('$baseUrl/favorite?tvshowId=$id'), // 🔁 CHANGER
+      headers: _headers(token),
+    );
+    _verifier(r);
+  }
+
+  // ----------------------------------------------------------
+  // CONNEXION
+  // ----------------------------------------------------------
+
+  // 💡 CE QUE ÇA FAIT : POST /auth/token avec courriel + mot de passe -> retourne le jeton.
+  //    POURQUOI : Pour se connecter.
+  Future<String> login(String email, String password) async {
+    final r = await http.post(
+      Uri.parse('$baseUrl/auth/token'),
+      headers: _headers(),
+      body: jsonEncode({'email': email, 'password': password}),
+    );
+    _verifier(r);
+    return jsonDecode(r.body)['token'];
+  }
+
+  // 💡 CE QUE ÇA FAIT : POST /auth/register/ pour créer un compte.
+  //    POURQUOI : Pour une page d'inscription.
+  Future<void> register(String email, String password) async {
+    final r = await http.post(
+      Uri.parse('$baseUrl/auth/register/'),
+      headers: _headers(),
+      body: jsonEncode({'email': email, 'password': password}),
+    );
+    _verifier(r);
+  }
+}
