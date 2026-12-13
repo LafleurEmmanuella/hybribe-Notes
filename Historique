@@ -1,0 +1,31 @@
+// ============================================================
+// MODÈLE : un élément de l' (ex. épisode visionné)
+// Copie seulement si l'examen demande un historique.
+// ============================================================
+
+// 💡 CE QUE ÇA FAIT : Représente une ligne de l'historique.
+//    POURQUOI : L'historique a d'autres champs que la liste principale.
+class Historique {
+  final int id;
+  final String titre;
+  final String sousTitre;
+  final String imgUrl;
+
+  Historique({
+    required this.id,
+    required this.titre,
+    required this.sousTitre,
+    required this.imgUrl,
+  });
+
+  // 💡 CE QUE ÇA FAIT : Crée une ligne d'historique à partir du JSON.
+  //    POURQUOI : Pour lire /user/history (ou l'équivalent de l'examen).
+  factory Historique.fromJson(Map<String, dynamic> json) {
+    return Historique(
+      id: json['episodeId'] ?? 0, //              🔁 CHANGER
+      titre: json['episodeTitle'] ?? '', //       🔁 CHANGER
+      sousTitre: json['tvshowTitle'] ?? '', //    🔁 CHANGER
+      imgUrl: json['imgUrl'] ?? '', //            🔁 CHANGER
+    );
+  }
+}
