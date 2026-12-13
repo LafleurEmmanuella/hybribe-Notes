@@ -1,0 +1,47 @@
+// ============================================================
+// BOÎTE PARTAGÉE DU JETON  (Module 22 + Module 23)
+// Copie TEL QUEL si l'examen demande un ChangeNotifier et/ou SharedPreferences.
+// Rien à changer.
+// ============================================================
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+// 💡 CE QUE ÇA FAIT : Garde le jeton pour TOUTE l'application, et le sauvegarde dans le navigateur.
+//    POURQUOI : Plusieurs pages doivent savoir si on est connecté.
+//               Quand ça change, notifyListeners() redessine ces pages toutes seules.
+class AuthProvider with ChangeNotifier {
+  String? _token;
+
+  String? get token => _token;
+
+  // 💡 CE QUE ÇA FAIT : Répond oui/non : quelqu'un est-il connecté ?
+  //    POURQUOI : Pour choisir quoi afficher (menu, boutons...).
+  bool get estConnecte => _token != null;
+
+  // 💡 CE QUE ÇA FAIT : Au démarrage, relit le jeton sauvegardé (s'il existe).
+  //    POURQUOI : Pour rester connecté après avoir fermé l'application.
+  Future<void> charger() async {
+    final prefs = await SharedPreferences.getInstance();
+    _token = prefs.getString('token');
+    notifyListeners();
+  }
+
+  // 💡 CE QUE ÇA FAIT : Garde le jeton en mémoire ET dans le navigateur, puis prévient les pages.
+  //    POURQUOI : Appelé après un login réussi.
+  Future<void> connecter(String token) async {
+    _token = token;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('token', token);
+    notifyListeners();
+  }
+
+  // 💡 CE QUE ÇA FAIT : Efface le jeton partout, puis prévient les pages.
+  //    POURQUOI : Bouton Logout.
+  Future<void> deconnecter() async {
+    _token = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('token');
+    notifyListeners();
+  }
+}
