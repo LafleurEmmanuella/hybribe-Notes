@@ -1,0 +1,99 @@
+// ============================================================
+// PAGE LOGIN
+// ============================================================
+// Ce que fait cette page :
+//   ✔ Formulaire courriel + mot de passe avec validation
+//   ✔ POST /auth/token -> jeton
+//   ✔ Range le jeton dans la boîte partagée (+ SharedPreferences)
+//   ✔ SnackBar si échec
+//   ✔ pushReplacement vers la page suivante si succès
+//
+// Si le prof fournit déjà le login : NE COPIE PAS cette page.
+// ============================================================
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../services/api.dart';
+import '../services/auth_provider.dart';
+import 'liste_page.dart';
+
+// 💡 CE QUE ÇA FAIT : La page de connexion.
+//    POURQUOI : Pour obtenir le jeton qui donne accès aux routes avec cadenas 🔒.
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key});
+
+  @override
+  State<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<LoginPage> {
+  final _formKey = GlobalKey<FormState>();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final Api _api = Api();
+
+  // 💡 CE QUE ÇA FAIT : Libère les champs en quittant la page.
+  //    POURQUOI : Bonne pratique.
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  // 💡 CE QUE ÇA FAIT : Clic Login : vérifie, demande le jeton, le range, change de page.
+  //    POURQUOI : Toute l'étape de connexion, dans l'ordre.
+  Future<void> _connecter() async {
+    if (!_formKey.currentState!.validate()) return;
+    try {
+      final token = await _api.login(_email.text.trim(), _password.text);
+      if (!mounted) return;
+      await context.read<AuthProvider>().connecter(token);
+      if (!mounted) return;
+      // pushReplacement : on REMPLACE la page Login (pas de retour possible)
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const ListePage()), // 🔁 page suivante
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Échec : $e')));
+    }
+  }
+
+  // 💡 CE QUE ÇA FAIT : Dessine le formulaire.
+  //    POURQUOI : Deux champs obligatoires + un bouton.
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Login')),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            children: [
+              TextFormField(
+                controller: _email,
+                decoration: const InputDecoration(labelText: 'Courriel'),
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Courriel obligatoire' : null,
+              ),
+              TextFormField(
+                controller: _password,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Mot de passe'),
+                validator: (v) =>
+                    (v == null || v.isEmpty) ? 'Mot de passe obligatoire' : null,
+              ),
+              const SizedBox(height: 16),
+              FilledButton(onPressed: _connecter, child: const Text('Login')),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
