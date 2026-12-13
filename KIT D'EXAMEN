@@ -1,0 +1,80 @@
+# KIT D'EXAMEN : quelle page aider
+
+Toutes les pages utilisent le même nom générique : **`Item`**.
+Partout où il faut changer quelque chose, c'est marqué **🔁 CHANGER**.
+
+---
+
+## 1. LE PROF DEMANDE… → TU COPIES…
+
+| Le prof demande… | Tu copies… | Tu changes… |
+|---|---|---|
+| « Afficher la liste des … » (avec jeton) | `pages/liste_page.dart` | le titre, ce qui est affiché sur chaque ligne |
+| « … avec un bouton supprimer » | déjà dans `liste_page.dart` | la route DELETE dans `api.dart` |
+| « Ajouter un … » / formulaire | `pages/ajout_page.dart` | les champs, les règles, les noms du body |
+| « Un clic affiche les détails » | `pages/details_page.dart` | les infos affichées |
+| « Ajouter / retirer des favoris » | déjà dans `details_page.dart` (⭐) | les 3 routes favori dans `api.dart` |
+| « Afficher l'historique » | `pages/historique_page.dart` + `models/historique.dart` | les noms des champs |
+| « Grille d'images », « filtre », « pagination » | `pages/grille_page.dart` | le nombre de colonnes, le texte du filtre |
+| « Page de login » | `pages/login_page.dart` | la page suivante |
+| « Garder le jeton » (ChangeNotifier, SharedPreferences) | `services/auth_provider.dart` + `main.dart` | rien |
+| « Menu différent si connecté » | `widgets/menu_drawer.dart` | les liens |
+| N'importe quelle requête | `services/api.dart` | l'adresse de l'API + les routes |
+| N'importe quel modèle | `models/item.dart` | les champs + les noms entre `['...']` |
+
+---
+
+## 2. L'ORDRE À SUIVRE (toujours le même)
+
+1. **Lire** l'énoncé + Swagger. Noter : routes, GET/POST/DELETE, noms EXACTS des champs, cadenas 🔒.
+2. **Copier le dossier `models/` et `services/`** du kit dans le `lib/` de l'examen.
+3. **Renommer** : `Ctrl+Shift+H` dans VS Code → remplacer `Item` par `Contact` (ou autre) dans tout le projet.
+4. **`models/item.dart`** : changer les champs et les `json['...']`.
+5. **`services/api.dart`** : changer `baseUrl` et les routes. Effacer les fonctions inutiles.
+6. **Copier les pages demandées**, une à la fois. **Tester dans Chrome après CHAQUE page.**
+
+---
+
+## 3. LE JETON : 2 CAS
+
+**Cas A : le prof donne une variable globale** (comme `MainActivity.TOKEN` à la mi-session, ex. `Session.token`)
+→ dans les pages, remplace :
+```dart
+context.read<AuthProvider>().token ?? ''
+```
+par :
+```dart
+Session.token
+```
+et enlève les `import` de provider / auth_provider.
+
+**Cas B : le prof demande un ChangeNotifier / SharedPreferences**
+→ copie `services/auth_provider.dart` + le `main.dart` du kit. Rien à changer.
+→ Il faut les paquets : `flutter pub add provider shared_preferences`
+
+---
+
+## 4. LES PAQUETS (dans le terminal)
+```
+flutter pub add http
+flutter pub add provider shared_preferences     (seulement si cas B)
+```
+
+---
+
+## 5. SI ÇA PLANTE
+
+| Message | Cause probable |
+|---|---|
+| « Error when reading … » / « fichier introuvable » | Nom du fichier ≠ nom dans l'`import` (attention au **s** !) |
+| « Type 'X' not found » | Un `import` manque en haut du fichier, ou un renommage a été oublié |
+| « The getter 'x' isn't defined » | Le champ n'existe pas dans le modèle (vérifie `item.dart`) |
+| Code **401** | Jeton absent ou faux |
+| Code **400** | Mauvais body ou mauvais paramètre (compare avec Swagger) |
+| Champ vide à l'écran | Mauvais nom dans `fromJson` (majuscules : `imgUrl` ≠ `imgURL`) |
+| `ProviderNotFoundException` | Tu utilises `context.read<AuthProvider>()` sans le `main.dart` du kit → voir section 3 |
+
+## 6. RÈGLES D'OR
+1. **Teste après chaque page.**
+2. **Une app simple qui compile > une app complète qui plante.**
+3. Bloquée 15 min ? **Passe à la suite**, reviens après.
