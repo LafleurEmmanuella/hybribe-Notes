@@ -1,0 +1,144 @@
+// ============================================================
+// PAGE GRILLE avec FILTRE et PAGINATION  (comme Home du TP2)
+// ============================================================
+// Ce que fait cette page :
+//   ✔ Charge une liste PUBLIQUE (sans jeton) une seule fois
+//   ✔ Filtre par texte (immédiat)
+//   ✔ Grille d'images (GridView)
+//   ✔ Pagination simple : < Page 1 / 3 >
+//   ✔ Clic -> Détails
+//
+// Pas de filtre / pagination demandé ? Supprime les blocs marqués ✂️.
+// ============================================================
+
+import 'package:flutter/material.dart';
+
+import '../models/item.dart';
+import '../services/api.dart';
+import 'details_page.dart';
+
+// 💡 CE QUE ÇA FAIT : La page d'accueil : tous les éléments en grille.
+//    POURQUOI : C'est la première page que voit l'utilisateur.
+class GrillePage extends StatefulWidget {
+  const GrillePage({super.key});
+
+  @override
+  State<GrillePage> createState() => _GrillePageState();
+}
+
+class _GrillePageState extends State<GrillePage> {
+  final Api _api = Api();
+
+  List<Item> _items = []; // toute la liste reçue de l'API
+  bool _chargement = true;
+  String? _erreur;
+
+  String _filtre = ''; // ✂️ texte du filtre
+  int _page = 1; // ✂️ page courante
+  final int _parPage = 8; // ✂️ 🔁 nombre d'éléments par page
+
+  // 💡 CE QUE ÇA FAIT : À l'ouverture, va chercher la liste une seule fois.
+  //    POURQUOI : Ensuite, le filtre et les pages se calculent sans recharger.
+  @override
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  // 💡 CE QUE ÇA FAIT : Appelle l'API puis garde la liste.
+  //    POURQUOI : Pour remplir la grille.
+  Future<void> _charger() async {
+    try {
+      final items = await _api.getItems();
+      setState(() {
+        _items = items;
+        _chargement = false;
+      });
+    } catch (e) {
+      setState(() {
+        _erreur = e.toString();
+        _chargement = false;
+      });
+    }
+  }
+
+  // 💡 CE QUE ÇA FAIT : Dessine : filtre, grille, pagination.
+  //    POURQUOI : Recalculé à chaque setState, donc le filtre est immédiat.
+  @override
+  Widget build(BuildContext context) {
+    if (_chargement) return const Center(child: CircularProgressIndicator());
+    if (_erreur != null) return Center(child: Text(_erreur!));
+
+    // ✂️ 1. FILTRE (majuscules ignorées)
+    final filtres = _items
+        .where((i) => i.titre.toLowerCase().contains(_filtre.toLowerCase()))
+        .toList();
+
+    // ✂️ 2. PAGINATION : on découpe la liste filtrée
+    final nbPages = (filtres.length / _parPage).ceil();
+    final page = _page.clamp(1, nbPages == 0 ? 1 : nbPages);
+    final debut = (page - 1) * _parPage;
+    final fin = (debut + _parPage).clamp(0, filtres.length);
+    final visibles = filtres.sublist(debut, fin);
+
+    return Column(
+      children: [
+        // ✂️ Champ du filtre
+        Padding(
+          padding: const EdgeInsets.all(8),
+          child: TextField(
+            decoration: const InputDecoration(
+              labelText: 'Filtrer par titre', // 🔁
+              border: OutlineInputBorder(),
+            ),
+            onChanged: (v) => setState(() {
+              _filtre = v;
+              _page = 1; // on revient à la page 1
+            }),
+          ),
+        ),
+
+        // La grille
+        Expanded(
+          child: GridView.builder(
+            padding: const EdgeInsets.all(8),
+            itemCount: visibles.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 4, // 🔁 nombre de colonnes
+              childAspectRatio: 2 / 3,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+            ),
+            itemBuilder: (context, index) {
+              final item = visibles[index];
+              return InkWell(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => DetailsPage(id: item.id)),
+                ),
+                child: Image.network(item.imgUrl, fit: BoxFit.cover),
+              );
+            },
+          ),
+        ),
+
+        // ✂️ Pagination simple
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            IconButton(
+              icon: const Icon(Icons.chevron_left),
+              onPressed: page > 1 ? () => setState(() => _page = page - 1) : null,
+            ),
+            Text('Page $page / ${nbPages == 0 ? 1 : nbPages}'),
+            IconButton(
+              icon: const Icon(Icons.chevron_right),
+              onPressed:
+                  page < nbPages ? () => setState(() => _page = page + 1) : null,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
